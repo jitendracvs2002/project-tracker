@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Project tracker</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23c8371e'/%3E%3Cpath d='M7 16h18' stroke='%23fff' stroke-width='3' stroke-linecap='round'/%3E%3Ccircle cx='20' cy='16' r='5' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: a calm planning-office tool; dense but tidy, built for daily use.
+IDEA: the physical scrumban wall in a project office: stone wall, white index cards, brick-red flags.
+PICTURE: the tracker itself, each project a row whose status marker slides left to right across three phases.
+COLOUR and TYPE: stone ground, white cards, black ink, brick accent for overdue and the primary action, teal tag for outsourced; Schibsted Grotesk.
+LAYOUT: title with the add button, a summary band (phase pipeline bar + key counts), one-line filter bar, then one row per project: details on the left, a three-phase track on the right; under 720px the track sits under the details.
+*/
+:root{color-scheme:light dark;--c-todo:light-dark(#7a736b,#8d857b);--c-doing:light-dark(#1f5fbf,#4d8fe6);--c-done:light-dark(#2d7a3e,#4fae63);
+--bg:light-dark(#e7e4df,#171513);--panel:light-dark(#f3f1ed,#211e1b);--card:light-dark(#fff,#2a2622);
+--ink:light-dark(#141210,#f1ede7);--mute:light-dark(#5f5a53,#a9a198);--line:light-dark(#d3cec6,#3a352f);
+--brick:#c8371e;--brickbg:light-dark(#fbe7e2,#3d1d16);--amber:light-dark(#9a5b00,#f0b45a);--amberbg:light-dark(#fff2d9,#3a2c14);
+--teal:light-dark(#0f6b6b,#62c6c2);--tealbg:light-dark(#dcf0ef,#16302f);--ok:light-dark(#2d6a3a,#7cc58a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+.wrap{max-width:1400px;margin:0 auto;padding:clamp(18px,3vw,36px) max(3vw,14px) 48px}
+header{display:flex;flex-wrap:wrap;gap:14px 28px;align-items:center;justify-content:space-between;margin-bottom:18px}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.05;margin:0;font-weight:800;letter-spacing:-.02em}
+.sub{color:var(--mute);margin:6px 0 0;font-size:15px;max-width:62ch}
+.sum{display:grid;grid-template-columns:minmax(0,2fr) auto;gap:12px 20px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:12px}
+.pipe{display:flex;height:46px;border-radius:10px;overflow:hidden;background:var(--bg)}
+.seg-p{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 12px;color:#fff;font-size:14px;font-weight:600;min-width:fit-content;white-space:nowrap;transition:flex-grow .3s}
+.seg-p b{font-size:20px;font-variant-numeric:tabular-nums}
+.seg-p.todo{background:var(--c-todo)}.seg-p.doing{background:var(--c-doing)}.seg-p.done{background:var(--c-done)}
+.stats{display:flex;flex-wrap:wrap;gap:6px 18px}
+.stat{display:flex;align-items:baseline;gap:6px;white-space:nowrap}
+.stat b{font-size:22px;line-height:1.1;font-variant-numeric:tabular-nums}
+.stat span{font-size:14px;color:var(--mute)}
+.stat.bad b{color:var(--brick)}.stat.out b{color:var(--teal)}.stat.soon b{color:var(--amber)}
+.bar{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin-bottom:12px}
+.chks{display:flex;gap:14px;flex-wrap:wrap;margin-left:auto}
+.bar input[type=search]{flex:1 1 220px}
+input,select,textarea{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px 11px;font-size:16px;min-height:44px}
+textarea{min-height:76px;resize:vertical;width:100%}
+:focus-visible{outline:3px solid var(--brick);outline-offset:2px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--card)}
+.seg button{border:0;background:none;padding:0 12px;min-height:42px;cursor:pointer;font-size:14px;white-space:nowrap}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.chk{display:inline-flex;gap:6px;align-items:center;font-size:14px;cursor:pointer;min-height:44px;white-space:nowrap}
+.chk input{min-height:0;width:18px;height:18px;accent-color:var(--brick)}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:0 16px;min-height:44px;cursor:pointer;font-weight:600;white-space:nowrap}
+.btn.pri{background:var(--brick);border-color:var(--brick);color:#fff}
+.btn.ghost{background:none}
+.btn.danger{color:var(--brick)}
+.hacts{display:flex;gap:8px;flex-wrap:wrap}
+.grid{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.hrow,.prow{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,2fr);align-items:stretch}
+.hrow{background:var(--ink);color:var(--bg);position:sticky;top:0;z-index:2}
+.hrow>div{padding:0 14px;font-weight:700;font-size:15px;display:flex;align-items:center;min-height:52px}
+.hrow>.phs{padding:0;display:grid;align-items:stretch}
+.phs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center}
+.phs>div{padding:8px 6px;border-left:1px solid color-mix(in srgb,currentColor 22%,transparent);display:flex;flex-direction:column;align-items:center;justify-content:center}
+.phs i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px;vertical-align:0}
+.phs small{display:block;font-weight:500;font-size:13px;opacity:.75;font-variant-numeric:tabular-nums}
+.phs small.wip{opacity:1;color:#ffb3a5}
+.prow{border-top:1px solid var(--line);background:var(--card);border-left:5px solid var(--ink);transition:background .15s}
+.prow:hover{background:light-dark(#faf9f7,#2f2b27)}
+.prow.ext{border-left-color:var(--teal)}
+.prow.late{border-left-color:var(--brick);background:linear-gradient(90deg,var(--brickbg),var(--card) 40%)}
+.info{padding:10px 14px;display:grid;gap:3px;cursor:pointer;align-content:center}
+.info:hover h3{text-decoration:underline;text-underline-offset:3px}
+.itop{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.pid{font-size:13px;font-weight:700;color:var(--mute);font-variant-numeric:tabular-nums;letter-spacing:.02em}
+.info h3{font-size:16px;line-height:1.3;margin:0;font-weight:700;overflow-wrap:anywhere}
+.ml{font-size:14px;color:var(--mute);display:flex;flex-wrap:wrap;gap:2px 14px}
+.ml b{color:var(--ink);font-weight:500}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}
+.tag{font-size:13px;border-radius:99px;padding:2px 9px;font-weight:600;white-space:nowrap}
+.tag.ext{background:var(--tealbg);color:var(--teal)}
+.tag.in{background:var(--bg);color:var(--mute)}
+.tag.late{background:var(--brick);color:#fff}
+.tag.soon{background:var(--amberbg);color:var(--amber)}
+.tag.ok{color:var(--ok);background:none;padding-left:0}
+.track{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch}
+.track::before,.track::after{content:"";position:absolute;top:50%;left:16.67%;height:4px;margin-top:-2px;border-radius:4px}
+.track::before{right:16.67%;background:var(--line)}
+.track::after{width:calc(var(--p)*33.33%);background:var(--fill)}
+.ph{position:relative;z-index:1;display:flex;justify-content:center;align-items:center;min-height:60px;transition:background .15s}
+.ph+.ph{border-left:1px dashed var(--line)}
+.ph.over{background:var(--brickbg);outline:2px dashed var(--brick);outline-offset:-4px}
+.dot{width:44px;height:44px;border:0;background:none;cursor:pointer;display:grid;place-items:center;border-radius:50%;color:var(--mute);font-size:13px}
+.dot::before{content:"";width:14px;height:14px;border-radius:50%;background:var(--card);border:3px solid var(--line)}
+.dot.past::before{background:var(--fill);border-color:var(--fill)}
+.dot:hover::before{border-color:var(--ink)}
+.tok{display:inline-flex;align-items:center;gap:6px;background:var(--fill);color:#fff;border-radius:99px;padding:0 14px;min-height:38px;font-size:14px;font-weight:700;cursor:grab;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.18);border:0}
+.tok.dragging{opacity:.4}
+.tok{touch-action:pan-y}
+.tok::before{content:"⠿";opacity:.7;font-size:13px}
+.prow[data-s=todo]{--fill:var(--c-todo)}
+.prow[data-s=doing]{--fill:var(--c-doing)}
+.prow[data-s=done]{--fill:var(--c-done)}
+.lane{background:var(--panel);border-top:1px solid var(--line);padding:8px 14px 8px 19px;font-size:14px;font-weight:700;color:var(--mute)}
+.empty{color:var(--mute);font-size:15px;text-align:center;padding:40px 12px;border-top:1px solid var(--line);background:var(--card)}
+.note{font-size:13px;color:var(--mute);margin-top:14px}
+.note a{color:inherit}
+dialog{border:0;border-radius:16px;padding:0;width:min(560px,94vw);background:var(--card);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(20,18,16,.5)}
+form.f{padding:22px;display:grid;gap:14px}
+.f h2{margin:0;font-size:22px}
+.f label{display:grid;gap:5px;font-size:14px;font-weight:600}
+.f label input,.f label select{width:100%}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.fa{display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap;margin-top:4px}
+.fa div{display:flex;gap:10px;margin-left:auto}
+.req{color:var(--brick)}
+.idbox{font-size:14px;color:var(--mute)}
+.idbox b{color:var(--ink)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 12px 10px 16px;border-radius:10px;display:none;gap:12px;align-items:center;z-index:9;font-size:15px;max-width:92vw}
+.toast.show{display:flex}
+.toast button{background:none;border:1px solid currentColor;color:inherit;border-radius:6px;min-height:36px;padding:0 12px;cursor:pointer;font-weight:600}
+@media(max-width:720px){.sum{grid-template-columns:minmax(0,1fr)}.seg-p span{display:none}.chks{margin-left:0}.ph+.ph{border-left:0}.ph{min-height:52px}.hrow>div:first-child{display:none}.hrow,.prow{grid-template-columns:minmax(0,1fr)}.track{padding:0 0 6px}.row2{grid-template-columns:minmax(0,1fr)}.tok{padding:0 10px;font-size:13px}.tok::before{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div>
+    <h1>Project tracker</h1>
+    <p class="sub" id="sub">Each project moves left to right through its phases. Drag its marker, or click the phase it should move to.</p>
+  </div>
+  <div class="hacts">
+    <button class="btn ghost" id="expBtn" title="Download all projects as a backup file">Export</button>
+    <button class="btn ghost" id="impBtn" title="Load projects from a backup file">Import</button>
+    <button class="btn pri" id="addBtn">+ New project</button>
+    <input type="file" id="impFile" accept="application/json,.json" hidden>
+  </div>
+</header>
+<section class="sum" aria-label="Summary">
+  <div class="pipe" id="pipe"></div>
+  <div class="stats" id="stats"></div>
+</section>
+
+<div class="bar" role="search">
+  <input type="search" id="q" placeholder="Search ID, name, owner, resource or agency" aria-label="Search projects">
+  <div class="seg" id="srcSeg" role="group" aria-label="Sourcing">
+    <button data-v="all" aria-pressed="true">All</button>
+    <button data-v="in" aria-pressed="false">In-house</button>
+    <button data-v="ext" aria-pressed="false">Outsourced</button>
+  </div>
+  <select id="ownerF" aria-label="Filter by owner"><option value="">All owners</option></select>
+  <select id="sortF" aria-label="Sort rows"><option value="due">Sort: target date</option><option value="id">Sort: project ID</option><option value="phase">Sort: phase</option></select>
+  <div class="chks"><label class="chk"><input type="checkbox" id="lateF"> Overdue only</label>
+  <label class="chk"><input type="checkbox" id="laneF"> Group by sourcing</label></div>
+</div>
+
+<main class="grid" id="board"></main>
+<p class="note" id="note">Loading saved projects…</p>
+</div>
+
+<dialog id="dlg">
+<form class="f" id="form" method="dialog" novalidate>
+  <h2 id="fTitle">New project</h2>
+  <div class="idbox" id="idbox"></div>
+  <label>Project name <span class="req">*</span><input id="fName" required maxlength="120" autocomplete="off"></label>
+  <div class="row2">
+    <label>Project owner <span class="req">*</span><input id="fOwner" required maxlength="80" list="ownersL" autocomplete="off"></label>
+    <label>Resource (handling it) <span class="req">*</span><input id="fRes" required maxlength="80" list="resL" autocomplete="off"></label>
+  </div>
+  <div class="row2">
+    <label>Approx. completion date <span class="req">*</span><input id="fDue" type="date" required></label>
+    <label>Status<select id="fStatus"><option value="todo">Yet to start</option><option value="doing">In progress</option><option value="done">Done</option></select></label>
+  </div>
+  <label class="chk" style="font-weight:600"><input type="checkbox" id="fExt"> Outsourced to an external agency</label>
+  <label id="agWrap" hidden>External agency name <span class="req">*</span><input id="fAgency" maxlength="80" list="agL" autocomplete="off"></label>
+  <label>Notes<textarea id="fNotes" maxlength="1000"></textarea></label>
+  <p id="fErr" class="req" style="margin:0;font-size:14px" role="alert"></p>
+  <div class="fa">
+    <button type="button" class="btn ghost danger" id="delBtn">Delete</button>
+    <div><button type="button" class="btn ghost" id="cancelBtn">Cancel</button><button type="submit" class="btn pri" id="saveBtn">Save</button></div>
+  </div>
+</form>
+</dialog>
+<datalist id="ownersL"></datalist><datalist id="resL"></datalist><datalist id="agL"></datalist>
+
+<div class="toast" id="toast" role="status"><span id="tMsg"></span><button id="tUndo">Undo</button></div>
+
+<script>
+{
+const COLS=[{k:'todo',t:'Yet to start'},{k:'doing',t:'In progress'},{k:'done',t:'Done'}];
+const WIP=5;
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const todayStr=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const parseD=s=>{const [y,m,d]=String(s).split('-').map(Number);return new Date(y,m-1,d)};
+const fmtD=s=>s?parseD(s).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'}):'—';
+const daysTo=s=>Math.round((parseD(s)-parseD(todayStr()))/864e5);
+
+let projects=[];let editing=null;let dragId=null;let tdrag=null;
+const view={q:'',src:'all',owner:'',late:false,lanes:false,sort:'due'};
+
+/* ---------- storage: this browser (localStorage) ----------
+   GitHub Pages only serves files, so projects are kept in this browser.
+   Use Export / Import to back them up or move them to another computer. */
+const LS='ptracker.v1';
+let meta={next:1};
+function load(){
+  try{const d=JSON.parse(localStorage.getItem(LS));if(d&&Array.isArray(d.projects)){projects=d.projects;meta=d.meta||{next:1};return true}}catch(e){}
+  return false;
+}
+function persist(){
+  try{localStorage.setItem(LS,JSON.stringify({projects,meta}));return true}
+  catch(e){console.error(e);toast('Could not save. This browser may block storage (for example in private mode).',false);return false}
+}
+// The counter only goes up, so a deleted project's ID is never given out again.
+function nextId(){
+  const max=projects.reduce((m,p)=>Math.max(m,parseInt(String(p.id).replace(/\D/g,''))||0),0);
+  const n=Math.max(meta.next||1,max+1);meta={...meta,next:n+1};
+  return 'PRJ-'+String(n).padStart(4,'0');
+}
+
+/* ---------- derived ---------- */
+const isLate=p=>p.status!=='done'&&p.due&&daysTo(p.due)<0;
+const isSoon=p=>p.status!=='done'&&p.due&&daysTo(p.due)>=0&&daysTo(p.due)<=7;
+function visible(p){
+  if(view.src==='in'&&p.outsourced)return false;
+  if(view.src==='ext'&&!p.outsourced)return false;
+  if(view.owner&&p.owner!==view.owner)return false;
+  if(view.late&&!isLate(p))return false;
+  if(view.q){const h=[p.id,p.name,p.owner,p.resource,p.agency,p.notes].join(' ').toLowerCase();if(!h.includes(view.q))return false}
+  return true;
+}
+
+/* ---------- render ---------- */
+function rowHTML(p){
+  const late=isLate(p),soon=isSoon(p),d=p.due?daysTo(p.due):0;
+  let due='';
+  if(p.status==='done')due=`<span class="tag ok">✓ Completed${p.doneOn?' '+esc(fmtD(p.doneOn)):''}</span>`;
+  else if(late)due=`<span class="tag late">Overdue ${-d} day${d===-1?'':'s'}</span>`;
+  else if(soon)due=`<span class="tag soon">${d===0?'Due today':'Due in '+d+' day'+(d===1?'':'s')}</span>`;
+  const ci=Math.max(0,COLS.findIndex(c=>c.k===p.status));
+  const cells=COLS.map((c,i)=>`<div class="ph" data-col="${c.k}">${i===ci
+    ?`<button class="tok" draggable="true" data-act="tok" title="Drag left or right to change phase" aria-label="${esc(p.id)} is ${c.t}. Use arrow keys to move.">${c.t}</button>`
+    :`<button class="dot${i<ci?' past':''}" data-act="go" data-to="${c.k}" title="Move to ${c.t}" aria-label="Move ${esc(p.id)} to ${c.t}"></button>`}</div>`).join('');
+  return `<div class="prow${p.outsourced?' ext':''}${late?' late':''}" data-id="${esc(p.id)}" data-s="${esc(p.status)}">
+  <div class="info" data-act="edit">
+    <div class="itop"><span class="pid">${esc(p.id)}</span><h3>${esc(p.name)}</h3></div>
+    <div class="ml"><span>Owner <b>${esc(p.owner)}</b></span><span>Resource <b>${esc(p.resource)}</b></span><span>Target <b>${esc(fmtD(p.due))}</b></span>${p.outsourced?`<span>Agency <b>${esc(p.agency)}</b></span>`:''}</div>
+    <div class="tags">${p.outsourced?'<span class="tag ext">Outsourced</span>':'<span class="tag in">In-house</span>'}${due}</div>
+  </div>
+  <div class="track" style="--p:${ci}">${cells}</div></div>`;
+}
+const SORTS={
+  due:(a,b)=>(a.status==='done')-(b.status==='done')||String(a.due).localeCompare(String(b.due))||a.id.localeCompare(b.id),
+  id:(a,b)=>a.id.localeCompare(b.id),
+  phase:(a,b)=>COLS.findIndex(c=>c.k===a.status)-COLS.findIndex(c=>c.k===b.status)||String(a.due).localeCompare(String(b.due))
+};
+function render(){
+  const vis=projects.filter(visible).sort(SORTS[view.sort]||SORTS.due);
+  const head=`<div class="hrow"><div>Project</div><div class="phs">${COLS.map(c=>{const n=projects.filter(p=>p.status===c.k).length;const w=c.k==='doing';return `<div><span><i style="background:var(--c-${c.k})"></i>${c.t}</span><small class="${w&&n>WIP?'wip':''}">${n}${w?' / '+WIP+' WIP':''}</small></div>`}).join('')}</div></div>`;
+  let body;
+  if(!vis.length)body=`<div class="empty">${projects.length?'No projects match the filters.':'No projects yet. Click “+ New project” to add the first one.'}</div>`;
+  else if(view.lanes){
+    body=[['In-house',vis.filter(p=>!p.outsourced)],['Outsourced',vis.filter(p=>p.outsourced)]].filter(([,g])=>g.length).map(([t,g])=>`<div class="lane">${t} · ${g.length}</div>${g.map(rowHTML).join('')}`).join('');
+  }else body=vis.map(rowHTML).join('');
+  const focused=document.activeElement?.closest?.('.prow')?.dataset.id;const focusTok=document.activeElement?.classList?.contains('tok');
+  $('#board').innerHTML=head+body;
+  if(focused&&focusTok)board.querySelector(`.prow[data-id="${CSS.escape(focused)}"] .tok`)?.focus();
+  const late=projects.filter(isLate).length,ext=projects.filter(p=>p.outsourced).length;
+  const soonN=projects.filter(isSoon).length;
+  $('#pipe').innerHTML=COLS.map(c=>{const n=projects.filter(p=>p.status===c.k).length;return `<div class="seg-p ${c.k}" style="flex-grow:${n||0.0001}" title="${c.t}: ${n}"><span>${c.t}</span><b>${n}</b></div>`}).join('');
+  const st=[['projects',projects.length,''],['overdue',late,late?'bad':''],['due this week',soonN,soonN?'soon':''],['outsourced',ext,'out']];
+  $('#stats').innerHTML=st.map(([l,v,c])=>`<div class="stat ${c}"><b>${v}</b><span>${l}</span></div>`).join('');
+  // filter + suggestion lists
+  const uniq=k=>[...new Set(projects.map(p=>p[k]).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+  const owners=uniq('owner');
+  if(view.owner&&!owners.includes(view.owner))view.owner='';
+  $('#ownerF').innerHTML='<option value="">All owners</option>'+owners.map(o=>`<option${o===view.owner?' selected':''}>${esc(o)}</option>`).join('');
+  $('#ownersL').innerHTML=owners.map(o=>`<option value="${esc(o)}">`).join('');
+  $('#resL').innerHTML=uniq('resource').map(o=>`<option value="${esc(o)}">`).join('');
+  $('#agL').innerHTML=uniq('agency').map(o=>`<option value="${esc(o)}">`).join('');
+}
+
+/* ---------- mutations ---------- */
+function upsert(p){const i=projects.findIndex(x=>x.id===p.id);if(i<0)projects.push(p);else projects[i]=p;persist();render()}
+function move(id,status,beforeId){
+  const p=projects.find(x=>x.id===id);if(!p)return;
+  const col=projects.filter(x=>x.status===status&&x.id!==id).sort((a,b)=>(a.order??0)-(b.order??0));
+  let order;const bi=beforeId?col.findIndex(x=>x.id===beforeId):-1;
+  if(bi<0)order=(col.length?(col[col.length-1].order??0):0)+1;
+  else{const prev=bi>0?(col[bi-1].order??0):(col[bi].order??0)-2;order=(prev+(col[bi].order??0))/2}
+  if(p.status===status&&p.order===order)return;
+  const np={...p,status,order,updated:Date.now()};
+  if(status==='done'&&p.status!=='done')np.doneOn=todayStr();
+  if(status!=='done')delete np.doneOn;
+  upsert(np);
+  if(status==='doing'&&p.status!=='doing'&&projects.filter(x=>x.status==='doing').length>WIP)toast(`In progress is over its WIP limit of ${WIP}.`,false);
+}
+let undoFn=null,tt=null;
+function toast(msg,undo){$('#tMsg').textContent=msg;$('#tUndo').style.display=undo?'':'none';undoFn=undo||null;$('#toast').classList.add('show');clearTimeout(tt);tt=setTimeout(()=>$('#toast').classList.remove('show'),6000)}
+$('#tUndo').onclick=()=>{undoFn&&undoFn();undoFn=null;$('#toast').classList.remove('show')};
+
+/* ---------- dialog ---------- */
+const dlg=$('#dlg');
+function openForm(p,status){
+  editing=p||null;$('#fErr').textContent='';
+  $('#fTitle').textContent=p?'Edit project':'New project';
+  $('#idbox').innerHTML=p?`Project ID <b>${esc(p.id)}</b>`:'A unique project ID is assigned when you save.';
+  $('#fName').value=p?.name||'';$('#fOwner').value=p?.owner||'';$('#fRes').value=p?.resource||'';
+  $('#fDue').value=p?.due||'';$('#fStatus').value=p?.status||status||'todo';
+  $('#fExt').checked=!!p?.outsourced;$('#fAgency').value=p?.agency||'';$('#fNotes').value=p?.notes||'';
+  $('#agWrap').hidden=!$('#fExt').checked;$('#delBtn').style.visibility=p?'visible':'hidden';
+  dlg.showModal();$('#fName').focus();
+}
+$('#fExt').onchange=()=>{$('#agWrap').hidden=!$('#fExt').checked;if($('#fExt').checked)$('#fAgency').focus()};
+$('#cancelBtn').onclick=()=>dlg.close();
+$('#form').onsubmit=e=>{
+  e.preventDefault();
+  const v={name:$('#fName').value.trim(),owner:$('#fOwner').value.trim(),resource:$('#fRes').value.trim(),due:$('#fDue').value,status:$('#fStatus').value,outsourced:$('#fExt').checked,agency:$('#fAgency').value.trim(),notes:$('#fNotes').value.trim()};
+  const miss=[!v.name&&'project name',!v.owner&&'owner',!v.resource&&'resource',!v.due&&'completion date',v.outsourced&&!v.agency&&'agency name'].filter(Boolean);
+  if(miss.length){$('#fErr').textContent='Please fill in: '+miss.join(', ')+'.';return}
+  if(!v.outsourced)v.agency='';
+  if(editing){
+    const np={...editing,...v,updated:Date.now()};
+    if(v.status==='done'&&editing.status!=='done')np.doneOn=todayStr();
+    if(v.status!=='done')delete np.doneOn;
+    if(v.status!==editing.status){const col=projects.filter(x=>x.status===v.status);np.order=(col.reduce((m,x)=>Math.max(m,x.order??0),0))+1}
+    upsert(np);
+  }else{
+    const col=projects.filter(x=>x.status===v.status);
+    const np={id:nextId(),...v,order:col.reduce((m,x)=>Math.max(m,x.order??0),0)+1,created:Date.now(),updated:Date.now()};
+    if(v.status==='done')np.doneOn=todayStr();
+    upsert(np);
+    toast(`Created ${np.id}.`,false);
+  }
+  dlg.close();
+};
+$('#delBtn').onclick=()=>{
+  if(!editing)return;const p=editing;
+  if($('#delBtn').dataset.sure!=='1'){$('#delBtn').dataset.sure='1';$('#delBtn').textContent='Click again to delete';setTimeout(()=>{$('#delBtn').dataset.sure='';$('#delBtn').textContent='Delete'},3000);return}
+  $('#delBtn').dataset.sure='';$('#delBtn').textContent='Delete';
+  projects=projects.filter(x=>x.id!==p.id);persist();render();dlg.close();
+  toast(`Deleted ${p.id}.`,()=>upsert(p));
+};
+
+/* ---------- board events ---------- */
+const board=$('#board');
+const rowOf=el=>{const r=el.closest('.prow');return r&&projects.find(x=>x.id===r.dataset.id)};
+const refocus=id=>board.querySelector(`.prow[data-id="${CSS.escape(id)}"] .tok`)?.focus();
+board.addEventListener('click',e=>{
+  const t=e.target.closest('[data-act]');if(!t)return;const p=rowOf(t);if(!p)return;
+  if(t.dataset.act==='edit')openForm(p);
+  if(t.dataset.act==='go'){move(p.id,t.dataset.to);refocus(p.id)}
+});
+board.addEventListener('keydown',e=>{
+  if(!e.target.classList.contains('tok'))return;const p=rowOf(e.target);const ci=COLS.findIndex(c=>c.k===p.status);
+  if(e.key==='ArrowRight'&&ci<2){e.preventDefault();move(p.id,COLS[ci+1].k);refocus(p.id)}
+  if(e.key==='ArrowLeft'&&ci>0){e.preventDefault();move(p.id,COLS[ci-1].k);refocus(p.id)}
+  if(e.key==='Enter'||e.key===' '){e.preventDefault();openForm(p)}
+});
+board.addEventListener('dragstart',e=>{const t=e.target.closest('.tok');if(!t)return;dragId=rowOf(t).id;e.dataTransfer.effectAllowed='move';try{e.dataTransfer.setData('text/plain',dragId)}catch(_){}requestAnimationFrame(()=>t.classList.add('dragging'))});
+board.addEventListener('dragend',()=>{dragId=null;board.querySelectorAll('.dragging,.over').forEach(x=>x.classList.remove('dragging','over'))});
+const cellFor=e=>{const c=e.target.closest('.ph');return c&&dragId&&c.closest('.prow').dataset.id===dragId?c:null};
+board.addEventListener('dragover',e=>{const c=cellFor(e);if(!c)return;e.preventDefault();board.querySelectorAll('.ph.over').forEach(x=>x!==c&&x.classList.remove('over'));c.classList.add('over')});
+board.addEventListener('dragleave',e=>{const c=e.target.closest('.ph');if(c&&!c.contains(e.relatedTarget))c.classList.remove('over')});
+board.addEventListener('drop',e=>{const c=cellFor(e);if(!c)return;e.preventDefault();const id=dragId;dragId=null;move(id,c.dataset.col)});
+/* touch: slide the marker along its row */
+board.addEventListener('pointerdown',e=>{const t=e.target.closest('.tok');if(!t||e.pointerType==='mouse')return;tdrag={id:rowOf(t).id,row:t.closest('.prow'),x:e.clientX,moved:false}});
+board.addEventListener('pointermove',e=>{if(!tdrag)return;if(Math.abs(e.clientX-tdrag.x)>12)tdrag.moved=true;
+  const tr=tdrag.row.querySelector('.track').getBoundingClientRect();const el=document.elementFromPoint(e.clientX,tr.top+tr.height/2);
+  tdrag.row.querySelectorAll('.ph').forEach(x=>x.classList.toggle('over',tdrag.moved&&x.contains(el)))});
+board.addEventListener('pointerup',e=>{if(!tdrag)return;const c=tdrag.row.querySelector('.ph.over');const d=tdrag;tdrag=null;board.querySelectorAll('.ph.over').forEach(x=>x.classList.remove('over'));
+  if(d.moved&&c){move(d.id,c.dataset.col)}else if(!d.moved){openForm(projects.find(x=>x.id===d.id))}});
+board.addEventListener('pointercancel',()=>{tdrag=null;board.querySelectorAll('.ph.over').forEach(x=>x.classList.remove('over'))});
+
+/* ---------- filters ---------- */
+$('#q').oninput=e=>{view.q=e.target.value.trim().toLowerCase();render()};
+$('#srcSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;view.src=b.dataset.v;$('#srcSeg').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));render()};
+$('#ownerF').onchange=e=>{view.owner=e.target.value;render()};
+$('#lateF').onchange=e=>{view.late=e.target.checked;render()};
+$('#laneF').onchange=e=>{view.lanes=e.target.checked;try{localStorage.setItem('ptracker.lanes',view.lanes?'1':'')}catch(_){}render()};
+try{view.lanes=localStorage.getItem('ptracker.lanes')==='1';$('#laneF').checked=view.lanes}catch(_){}
+$('#sortF').onchange=e=>{view.sort=e.target.value;render()};
+$('#addBtn').onclick=()=>openForm(null);
+
+/* ---------- export / import ---------- */
+$('#expBtn').onclick=()=>{
+  const data={app:'project-tracker',version:1,exported:new Date().toISOString(),meta,projects};
+  const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+  const a=document.createElement('a');a.href=url;a.download=`projects-${todayStr()}.json`;document.body.append(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+  toast(`Exported ${projects.length} project${projects.length===1?'':'s'}.`,false);
+};
+$('#impBtn').onclick=()=>$('#impFile').click();
+const STAT=['todo','doing','done'],DT=/^\d{4}-\d{2}-\d{2}$/,str=(v,n)=>String(v??'').trim().slice(0,n);
+function cleanImported(x){
+  if(!x||!/^PRJ-\d{4,}$/.test(x.id)||!str(x.name,120))return null;
+  const p={id:x.id,name:str(x.name,120),owner:str(x.owner,80),resource:str(x.resource,80),due:DT.test(x.due)?x.due:'',
+    status:STAT.includes(x.status)?x.status:'todo',outsourced:!!x.outsourced,agency:str(x.agency,80),notes:str(x.notes,1000),
+    order:Number(x.order)||0,created:Number(x.created)||Date.now(),updated:Number(x.updated)||Date.now()};
+  if(!p.outsourced)p.agency='';
+  if(p.status==='done')p.doneOn=DT.test(x.doneOn)?x.doneOn:todayStr();
+  return p;
+}
+$('#impFile').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  let d;try{d=JSON.parse(await f.text())}catch(_){toast('That file is not a tracker backup (it is not valid JSON).',false);return}
+  const list=(Array.isArray(d)?d:d?.projects);
+  if(!Array.isArray(list)){toast('That file is not a tracker backup.',false);return}
+  const seen=new Set(),clean=[];
+  for(const x of list){const p=cleanImported(x);if(p&&!seen.has(p.id)){seen.add(p.id);clean.push(p)}}
+  if(!clean.length&&list.length){toast('No projects could be read from that file.',false);return}
+  const before={projects,meta};
+  const maxId=clean.reduce((m,p)=>Math.max(m,parseInt(p.id.slice(4))),0);
+  meta={next:Math.max(meta.next||1,Number(d?.meta?.next)||1,maxId+1)};
+  projects=clean;persist();render();
+  toast(`Imported ${clean.length} project${clean.length===1?'':'s'}. This replaced what was here.`,()=>{projects=before.projects;meta=before.meta;persist();render()});
+};
+
+/* ---------- boot ---------- */
+const OK_NOTE='Saved in this browser. To change a phase, drag the marker along its row, click the dot of the new phase, or select the marker and press ← or →. Click a project’s details to edit it. Overdue projects are flagged red. Use Export to keep a backup or to move your projects to another computer.';
+load();render();
+$('#note').textContent=OK_NOTE;
+// Keep other open tabs of the tracker in step.
+window.addEventListener('storage',e=>{if(e.key===LS&&!dlg.open){load();render()}});
+}
+</script>
+</body>
+</html>
